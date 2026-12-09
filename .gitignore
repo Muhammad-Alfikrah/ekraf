@@ -1,0 +1,17 @@
+# Sistem operasi
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# Netlify CLI
+.netlify/
+
+# Log & environment (jaga-jaga)
+*.log
+.env
+.env.*
