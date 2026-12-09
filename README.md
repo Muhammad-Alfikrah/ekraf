@@ -2,7 +2,7 @@
 
 Alat pendeteksi link phishing dan QR code berbahaya yang berjalan 100% di browser, tanpa server.
 
-**Demo:** 
+**Demo:** https://linkandqrxray.netlify.app
 
 ## Latar Belakang
 
@@ -15,15 +15,17 @@ Link & QR X-Ray membantu pengguna memeriksa link dan QR code **sebelum diklik**,
 - **Cek link**: tempel URL, langsung dianalisis.
 - **Cek QR code**: upload, drag & drop, atau Ctrl+V gambar QR. Dibaca secara lokal dengan jsQR.
 - **Skor risiko 0-100** dengan status AMAN, MENCURIGAKAN, atau BAHAYA TINGGI.
+- **Skor transparan**: setiap temuan berisiko menampilkan lencana poin (misalnya `+45`), dan skor akhir adalah penjumlahan semua poin tersebut (maksimum 100).
 - **Anatomi URL**: memecah link menjadi protokol, subdomain, domain asli, TLD, path, dan query, supaya terlihat siapa pemilik link sebenarnya.
 - **Temuan & peringatan** dengan penjelasan untuk orang awam.
+- **Peringatan layanan berbagi file**: link ke Google Drive, MediaFire, Dropbox, Telegram, dan sejenisnya diberi peringatan ringan karena domainnya sah, tapi isinya sering dipakai penipu untuk menyebarkan APK. Peringatan ini tidak menambah skor.
 - **Salin laporan / bagikan ke WhatsApp**, dengan link yang sudah "dijinakkan" (`hxxp`, `[.]`) agar tidak bisa terklik.
 
 ## Aturan Deteksi
 
 | Pola | Poin Risiko |
 |---|---|
-| Ekstensi file berbahaya (`.apk`, `.exe`, `.bat`, `.scr`, `.zip`, dll.) | +50 (langsung Bahaya Tinggi) |
+| Ekstensi file berbahaya (`.apk`, `.exe`, `.bat`, `.scr`, `.zip`, dll.) | +60 (langsung Bahaya Tinggi) |
 | Karakter `@` untuk menyamarkan host | +45 |
 | Impersonasi merek (BCA, BRI, Mandiri, DANA, Shopee, dll.) di luar domain resmi | +45 |
 | Alamat IP sebagai host | +40 |
@@ -33,9 +35,12 @@ Link & QR X-Ray membantu pengguna memeriksa link dan QR code **sebelum diklik**,
 | URL shortener (`bit.ly`, `s.id`, `t.co`, dll.) | +20 |
 | Subdomain berlapis (lebih dari 3 titik) | +15 |
 | Kata pancingan, port tidak biasa, URL sangat panjang | +10 |
+| Layanan berbagi file (Google Drive, MediaFire, Dropbox, Telegram, dll.) | 0 (peringatan info) |
 | Skema `javascript:`, `data:`, `vbscript:`, `file:` | Langsung Bahaya |
 
 Status: **0-24** Aman, **25-59** Mencurigakan, **60-100** Bahaya Tinggi.
+
+Skor akhir selalu sama dengan total poin pada lencana temuan, sehingga bisa dihitung manual. Satu-satunya penyesuaian adalah pembatasan maksimum 100, dan kalau itu terjadi, catatannya ditampilkan di kartu Temuan.
 
 ## Keamanan
 
@@ -45,6 +50,7 @@ Status: **0-24** Aman, **25-59** Mencurigakan, **60-100** Bahaya Tinggi.
 - **Security headers** lewat `netlify.toml` Netlify: anti-clickjacking, HSTS, nosniff, Permissions-Policy.
 - Link **tidak pernah dibuka otomatis**.
 - Validasi input: panjang maksimal 2048 karakter, upload hanya gambar maksimal 5 MB.
+- Pencocokan domain (merek dan layanan berbagi file) memakai hostname persis atau akhiran `.domain`, bukan pencarian teks, sehingga `drive.google.com.situs-palsu.xyz` tidak dianggap Google Drive.
 
 ## Tech Stack
 
@@ -71,8 +77,9 @@ Tidak perlu instalasi. Clone repo, lalu buka `index.html` di browser.
 
 ```bash
 git clone https://github.com/Muhammad-Alfikrah/link-qr-xray.git
+cd link-qr-xray
 ```
 
 ## Batasan
 
-Deteksi bersifat **heuristik** (berbasis pola), jadi bisa ada link berbahaya yang lolos atau link aman yang ditandai. Gunakan sebagai alat bantu waspada, bukan jaminan 100%. Kalau ragu, jangan klik.
+Deteksi bersifat **heuristik** (berbasis pola), jadi bisa ada link berbahaya yang lolos atau link aman yang ditandai. Link yang sah di layanan berbagi file tetap berstatus aman secara skor, padahal isi filenya bisa berbahaya, jadi pastikan kamu kenal pengirimnya. Gunakan sebagai alat bantu waspada, bukan jaminan 100%. Kalau ragu, jangan klik.
