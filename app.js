@@ -65,7 +65,7 @@ function analyze(raw) {
 
   if (url.protocol === 'http:') hit(20, 'warn', 'Tidak memakai HTTPS', scheme ? 'Koneksi tidak terenkripsi. Jangan pernah isi password/PIN di link http://.' : 'Protokol tidak ditulis, jadi dianggap http:// (tidak terenkripsi).');
   else ok('Memakai HTTPS', 'Koneksi terenkripsi. Tapi ingat, situs phishing juga bisa pakai HTTPS.');
-  if (ext && BAD_EXT.includes(ext)) { forceDanger = true; hit(50, 'bad', `File berbahaya (.${ext})`, ext === 'apk' ? 'Link ini mengunduh aplikasi Android. Modus "undangan/resi/tagihan APK" dipakai untuk mencuri SMS OTP dan menguras rekening.' : 'Link ini langsung mengunduh file berisi program. Jangan dibuka.'); }
+  if (ext && BAD_EXT.includes(ext)) { forceDanger = true; hit(60, 'bad', `File berbahaya (.${ext})`, ext === 'apk' ? 'Link ini mengunduh aplikasi Android. Modus "undangan/resi/tagihan APK" dipakai untuk mencuri SMS OTP dan menguras rekening.' : 'Link ini langsung mengunduh file berisi program. Jangan dibuka.'); }
   if (BAD_TLD.includes(p.tld)) hit(25, 'warn', `Domain .${p.tld} sering disalahgunakan`, 'Ekstensi domain ini murah/gratis dan sering dipakai situs penipuan.');
   if (isIP) hit(40, 'bad', 'Memakai alamat IP, bukan nama domain', 'Situs resmi hampir selalu memakai nama domain. IP mentah sering dipakai untuk menyembunyikan identitas.');
   if (SHORTENERS.includes(host) || SHORTENERS.includes(p.reg)) hit(20, 'warn', 'Link pendek (shortener)', 'Tujuan akhirnya tersembunyi. Kamu tidak tahu akan dibawa ke mana sebelum diklik.');
@@ -90,10 +90,9 @@ function analyze(raw) {
 
   // sum = total poin mentah; score = skor akhir setelah aturan minimum/maksimum
   const sum = score;
-  score = Math.min(100, forceDanger ? Math.max(score, 75) : score);
+  score = Math.min(100, score);
   let adj = '';
-  if (score > sum) adj = 'file berbahaya otomatis dinaikkan ke minimum 75';
-  else if (score < sum) adj = 'skor dibatasi maksimum 100';
+  if (score < sum) adj = 'skor dibatasi maksimum 100';
   const status = forceDanger || score >= 60 ? 'danger' : score >= 25 ? 'warn' : 'safe';
   const order = { bad: 0, warn: 1, ok: 2 };
   return { type: 'url', raw, url, host, p, score, sum, adj, status, f: f.sort((a, b) => order[a.lvl] - order[b.lvl]) };
