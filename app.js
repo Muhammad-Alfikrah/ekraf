@@ -7,6 +7,13 @@ const SHORTENERS = ['bit.ly','tinyurl.com','s.id','t.co','cutt.ly','shorturl.at'
 const SUFFIX2 = ['co.id','go.id','ac.id','or.id','web.id','my.id','sch.id','net.id','biz.id','co.uk','com.au','com.sg','com.my'];
 const DANGER_SCHEME = ['javascript','data','vbscript','file'];
 const BAIT = ['login','verif','update','secure','akun','account','password','otp','konfirmasi','hadiah'];
+// Layanan berbagi file: domainnya sah, tapi isinya sering disalahgunakan (mis. APK berisi malware)
+const SHARE_HOSTS = {
+  'drive.google.com': 'Google Drive', 'drive.usercontent.google.com': 'Google Drive',
+  'mediafire.com': 'MediaFire', 'dropbox.com': 'Dropbox', 'dropboxusercontent.com': 'Dropbox',
+  't.me': 'Telegram', 'telegram.me': 'Telegram', 'telegra.ph': 'Telegra.ph',
+  'mega.nz': 'MEGA', 'wetransfer.com': 'WeTransfer', 'we.tl': 'WeTransfer',
+  '1drv.ms': 'OneDrive', 'onedrive.live.com': 'OneDrive', 'box.com': 'Box', 'sendspace.com': 'Sendspace' };
 const BRANDS = { bca:['bca.co.id','klikbca.com'], bri:['bri.co.id'], mandiri:['bankmandiri.co.id'], bni:['bni.co.id'],
   dana:['dana.id'], ovo:['ovo.id'], gopay:['gopay.co.id','gojek.com'], shopee:['shopee.co.id'], tokopedia:['tokopedia.com'],
   jnt:['jet.co.id'], jne:['jne.co.id'], pajak:['pajak.go.id'], kemenkeu:['kemenkeu.go.id'], kominfo:['kominfo.go.id','komdigi.go.id'] };
@@ -27,6 +34,12 @@ function splitHost(host) {
   return { sub: parts.slice(0, Math.max(0, parts.length - n - 1)).join('.'), domain, tld, reg: domain ? domain + '.' + tld : host };
 }
 
+// Cocok hanya jika host sama persis atau subdomain sungguhan (akhiran ".domain")
+const findShareService = host => {
+  const d = Object.keys(SHARE_HOSTS).find(k => host === k || host.endsWith('.' + k));
+  return d ? SHARE_HOSTS[d] : null;
+};
+
 function analyze(raw) {
   raw = String(raw).trim().slice(0, 2048);
   if (!raw) return null;
@@ -44,6 +57,8 @@ function analyze(raw) {
   // pts disimpan per temuan supaya lencana di UI dan skor total berasal dari sumber yang sama
   const hit = (pts, lvl, t, d) => { score += pts; f.push({ lvl, t, d, pts }); };
   const ok = (t, d) => f.push({ lvl: 'ok', t, d, pts: 0 });
+  // note = peringatan kuning 0 poin: tidak mengubah skor, hanya menampilkan info
+  const note = (t, d) => f.push({ lvl: 'warn', t, d, pts: 0, info: true });
   const p = isIP ? { sub: '', domain: host, tld: '', reg: host } : splitHost(host);
   const path = decodeSafe(url.pathname).toLowerCase();
   const ext = (path.match(/\.([a-z0-9]{2,4})\/?$/) || [])[1];
@@ -69,6 +84,8 @@ function analyze(raw) {
   if (bait) hit(10, 'warn', `Kata pancingan "${bait}"`, 'Halaman phishing sering memakai kata seperti login/verifikasi agar kamu mengisi data.');
   if (url.port) hit(10, 'warn', `Port tidak biasa (:${url.port})`, 'Situs normal jarang memakai port khusus.');
   if (raw.length > 120) hit(10, 'warn', 'URL sangat panjang', 'URL panjang sering dipakai untuk menyembunyikan bagian berbahaya.');
+  const share = isIP ? null : findShareService(host);
+  if (share) note(`Layanan berbagi file (${share})`, `Domain ${share} sendiri aman, tapi siapa pun bisa mengunggah file ke sana, dan penipu sering menaruh APK atau file berbahaya di layanan seperti ini. Pastikan kamu kenal pengirimnya dan jangan pasang APK dari link yang tidak kamu minta.`);
   if (!f.some(x => x.lvl !== 'ok')) ok('Tidak ada pola berbahaya umum', 'Tetap pastikan kamu memang mengenal situs ini.');
 
   // sum = total poin mentah; score = skor akhir setelah aturan minimum/maksimum
@@ -87,7 +104,7 @@ function buildReport(r) {
   if (r.type !== 'url') L.push(r.type === 'danger-scheme' ? `Status: BAHAYA (skema ${r.scheme}:)` : 'Status: Bukan tautan web');
   else {
     L.push(`Status: ${ST[r.status].label} (skor ${r.score}/100)`, 'Domain asli: ' + defang(r.p.reg), '', 'Temuan:');
-    r.f.forEach(x => L.push((x.lvl === 'ok' ? '[OK] ' : '[!] ') + x.t + (x.pts > 0 ? ` (+${x.pts})` : '')));
+    r.f.forEach(x => L.push((x.lvl === 'ok' ? '[OK] ' : '[!] ') + x.t + (x.pts > 0 ? ` (+${x.pts})` : x.info ? ' (info)' : '')));
     if (r.adj) L.push('', `Catatan: total poin ${r.sum}, skor akhir ${r.score} (${r.adj}).`);
   }
   L.push('', '(Link sengaja ditulis hxxp & [.] agar tidak terklik)');
@@ -158,8 +175,9 @@ function render(r) {
     const li = el('li', 'flex gap-3 py-3 first:pt-0 last:pb-0'), d = el('div', 'flex-1 min-w-0');
     d.append(el('p', 'font-semibold text-sm', x.t), el('p', 'text-sm text-zinc-400 mt-0.5', x.d));
     li.append(el('span', `shrink-0 w-7 h-7 rounded-lg border grid place-items-center font-bold text-sm ${IC[x.lvl][1]}`, IC[x.lvl][0]), d);
-    // Lencana poin: hanya untuk temuan yang menambah skor
+    // Lencana: angka poin untuk temuan yang menambah skor, "info" untuk peringatan 0 poin
     if (x.pts > 0) li.append(el('span', `shrink-0 self-start px-2 py-0.5 rounded-md border font-mono text-xs font-bold ${IC[x.lvl][1]}`, `+${x.pts}`));
+    else if (x.info) li.append(el('span', `shrink-0 self-start px-2 py-0.5 rounded-md border font-mono text-xs font-bold ${IC[x.lvl][1]}`, 'info'));
     ul.append(li);
   });
   fl.append(ul);
