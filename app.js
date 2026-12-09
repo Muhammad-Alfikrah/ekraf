@@ -41,8 +41,9 @@ function analyze(raw) {
   if (!isIP && !host.includes('.')) return { type: 'text', raw };
 
   const f = []; let score = 0, forceDanger = false;
-  const hit = (pts, lvl, t, d) => { score += pts; f.push({ lvl, t, d }); };
-  const ok = (t, d) => f.push({ lvl: 'ok', t, d });
+  // pts disimpan per temuan supaya lencana di UI dan skor total berasal dari sumber yang sama
+  const hit = (pts, lvl, t, d) => { score += pts; f.push({ lvl, t, d, pts }); };
+  const ok = (t, d) => f.push({ lvl: 'ok', t, d, pts: 0 });
   const p = isIP ? { sub: '', domain: host, tld: '', reg: host } : splitHost(host);
   const path = decodeSafe(url.pathname).toLowerCase();
   const ext = (path.match(/\.([a-z0-9]{2,4})\/?$/) || [])[1];
@@ -70,10 +71,15 @@ function analyze(raw) {
   if (raw.length > 120) hit(10, 'warn', 'URL sangat panjang', 'URL panjang sering dipakai untuk menyembunyikan bagian berbahaya.');
   if (!f.some(x => x.lvl !== 'ok')) ok('Tidak ada pola berbahaya umum', 'Tetap pastikan kamu memang mengenal situs ini.');
 
+  // sum = total poin mentah; score = skor akhir setelah aturan minimum/maksimum
+  const sum = score;
   score = Math.min(100, forceDanger ? Math.max(score, 75) : score);
+  let adj = '';
+  if (score > sum) adj = 'file berbahaya otomatis dinaikkan ke minimum 75';
+  else if (score < sum) adj = 'skor dibatasi maksimum 100';
   const status = forceDanger || score >= 60 ? 'danger' : score >= 25 ? 'warn' : 'safe';
   const order = { bad: 0, warn: 1, ok: 2 };
-  return { type: 'url', raw, url, host, p, score, status, f: f.sort((a, b) => order[a.lvl] - order[b.lvl]) };
+  return { type: 'url', raw, url, host, p, score, sum, adj, status, f: f.sort((a, b) => order[a.lvl] - order[b.lvl]) };
 }
 
 function buildReport(r) {
@@ -81,7 +87,8 @@ function buildReport(r) {
   if (r.type !== 'url') L.push(r.type === 'danger-scheme' ? `Status: BAHAYA (skema ${r.scheme}:)` : 'Status: Bukan tautan web');
   else {
     L.push(`Status: ${ST[r.status].label} (skor ${r.score}/100)`, 'Domain asli: ' + defang(r.p.reg), '', 'Temuan:');
-    r.f.forEach(x => L.push((x.lvl === 'ok' ? '[OK] ' : '[!] ') + x.t));
+    r.f.forEach(x => L.push((x.lvl === 'ok' ? '[OK] ' : '[!] ') + x.t + (x.pts > 0 ? ` (+${x.pts})` : '')));
+    if (r.adj) L.push('', `Catatan: total poin ${r.sum}, skor akhir ${r.score} (${r.adj}).`);
   }
   L.push('', '(Link sengaja ditulis hxxp & [.] agar tidak terklik)');
   return L.join('\n');
@@ -143,12 +150,16 @@ function render(r) {
   an.append(row, note);
 
   const fl = card(); fl.append(heading('Temuan & Peringatan'));
+  // Catatan transparansi kalau skor akhir berbeda dari total poin temuan
+  if (r.adj) fl.append(el('p', 'text-xs font-mono text-zinc-500 -mt-2 mb-4', `Total poin temuan ${r.sum}, skor akhir ${r.score} (${r.adj}).`));
   const ul = el('ul', 'divide-y divide-zinc-800');
   const IC = { ok: ['\u2713', 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'], warn: ['!', 'bg-amber-500/15 text-amber-400 border-amber-500/30'], bad: ['!', 'bg-rose-500/15 text-rose-400 border-rose-500/30'] };
   r.f.forEach(x => {
-    const li = el('li', 'flex gap-3 py-3 first:pt-0 last:pb-0'), d = el('div');
+    const li = el('li', 'flex gap-3 py-3 first:pt-0 last:pb-0'), d = el('div', 'flex-1 min-w-0');
     d.append(el('p', 'font-semibold text-sm', x.t), el('p', 'text-sm text-zinc-400 mt-0.5', x.d));
     li.append(el('span', `shrink-0 w-7 h-7 rounded-lg border grid place-items-center font-bold text-sm ${IC[x.lvl][1]}`, IC[x.lvl][0]), d);
+    // Lencana poin: hanya untuk temuan yang menambah skor
+    if (x.pts > 0) li.append(el('span', `shrink-0 self-start px-2 py-0.5 rounded-md border font-mono text-xs font-bold ${IC[x.lvl][1]}`, `+${x.pts}`));
     ul.append(li);
   });
   fl.append(ul);
