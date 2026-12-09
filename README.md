@@ -42,7 +42,7 @@ Status: **0-24** Aman, **25-59** Mencurigakan, **60-100** Bahaya Tinggi.
 - **Privat**: semua analisis berjalan di browser, tidak ada data yang dikirim ke server mana pun.
 - **Anti-XSS**: semua input ditampilkan dengan `textContent`, tidak pernah dijalankan sebagai kode.
 - **Content Security Policy** ketat, tanpa inline script.
-- **Security headers** lewat `_headers` Netlify: anti-clickjacking, HSTS, nosniff, Permissions-Policy.
+- **Security headers** lewat `netlify.toml` Netlify: anti-clickjacking, HSTS, nosniff, Permissions-Policy.
 - Link **tidak pernah dibuka otomatis**.
 - Validasi input: panjang maksimal 2048 karakter, upload hanya gambar maksimal 5 MB.
 
@@ -58,9 +58,10 @@ Status: **0-24** Aman, **25-59** Mencurigakan, **60-100** Bahaya Tinggi.
 
 ```
 link-qr-xray/
-├── index.html   # Tampilan
-├── app.js       # Mesin analisis & logika UI
-├── _headers     # Security headers untuk Netlify
+├── index.html     # Tampilan
+├── app.js         # Mesin analisis & logika UI
+├── netlify.toml   # Konfigurasi Netlify & security headers
+├── .gitignore
 └── README.md
 ```
 
